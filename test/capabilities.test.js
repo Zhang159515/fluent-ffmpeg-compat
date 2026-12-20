@@ -536,6 +536,12 @@ describe('Capabilities', function() {
       skipTest = true;
     }
 
+    // Keep setter and explicit-path tests independent of optional PATH tools.
+    var which = require('which');
+    var skipLookup = skipTest || !['flvmeta', 'flvtool2'].some(function(name) {
+      return which.sync(name, {nothrow: true});
+    });
+
     // Only test with FLVTOOL2_PATH when we actually have an alternative path
     if (process.env.ALT_FLVTOOL_PATH) {
       ALT_FLVTOOL_PATH = process.env.ALT_FLVTOOL_PATH;
@@ -584,7 +590,7 @@ describe('Capabilities', function() {
       });
     });
 
-    (skipTest ? it.skip : it)('should look for fflvtool in the PATH if FLVTOOL2_PATH is not defined', function(done) {
+    (skipLookup ? it.skip : it)('should look for fflvtool in the PATH if FLVTOOL2_PATH is not defined', function(done) {
       var ff = new Ffmpeg();
 
       delete process.env.FLVTOOL2_PATH;
@@ -618,7 +624,7 @@ describe('Capabilities', function() {
       });
     });
 
-    (skipTest ? it.skip : it)('should fall back to searching in the PATH if FLVTOOL2_PATH is invalid', function(done) {
+    (skipLookup ? it.skip : it)('should fall back to searching in the PATH if FLVTOOL2_PATH is invalid', function(done) {
       var ff = new Ffmpeg();
 
       process.env.FLVTOOL2_PATH = '/nope/not-here/nothing-to-see-here';
@@ -637,7 +643,7 @@ describe('Capabilities', function() {
       });
     });
 
-    (skipTest ? it.skip : it)('should remember fflvtool path', function(done) {
+    (skipLookup ? it.skip : it)('should remember fflvtool path', function(done) {
       var ff = new Ffmpeg();
 
       delete process.env.FLVTOOL2_PATH;

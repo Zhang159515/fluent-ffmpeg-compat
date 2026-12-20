@@ -75,6 +75,6 @@ On macOS arm64 with Node.js 24.24.0, each row used the same FFmpeg executable fo
 
 Run `npm run test:compat` with FFmpeg available. This compares the list of filter names, exercises the CLI and tests process failures. To compare with another checkout, use `node examples/compare.js /path/to/node_modules/fluent-ffmpeg`. Set `FFMPEG_PATH` to an absolute path when testing multiple binaries.
 
-`npm test` also runs the inherited suite. It uses `ffprobe` and checks for `flvtool2` on PATH. On a system without that optional tool, use `FLVTOOL2_PRESENT=no npm test`. The original remote I/O and obsolete Node 0.8 tests remain skipped. The process timing tests read their source in real time so a fast computer cannot finish the fixture before a scheduled kill.
+`npm test` also runs the inherited suite. It requires `ffprobe`. When neither `flvmeta` nor `flvtool2` is on PATH, only the three tests that depend on finding these optional tools are automatically skipped. The explicit path setters are still tested. Use `FLVTOOL2_PRESENT=no` to skip the entire optional tool group. The original remote I/O and obsolete Node 0.8 tests remain skipped. The process timing tests read their source in real time so a fast computer cannot finish the fixture before a scheduled kill.
 
 [MIT license](LICENSE) · [Original project](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg)

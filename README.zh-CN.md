@@ -31,4 +31,4 @@ node bin/ffmpeg-compat.js --input lavfi --filter scale --encoder libx264 --outpu
 node examples/thumbnail.js < test/assets/testvideo-43.avi > thumbnail.png
 ```
 
-完整测试还要用到 ffprobe 和可选的 flvtool2。详见[英文说明](README.md#reproduce-the-comparison)。
+完整测试需要 ffprobe。系统没有 flvtool2 和 flvmeta 时，自动跳过依赖这两个工具的三项路径查找测试，仍会验证手动指定路径。详见[英文说明](README.md#reproduce-the-comparison)。
