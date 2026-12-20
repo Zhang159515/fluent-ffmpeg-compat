@@ -200,6 +200,7 @@ describe('Processor', function() {
       this.files.push(testFile);
 
       var ffmpegJob = this.getCommand({ source: this.testfilebig, logger: testhelper.logger, timeout: 2 })
+          .inputOptions('-re') // Keep the fixture alive long enough for the signal.
           .usingPreset('divx');
 
       var startCalled = false;
@@ -261,6 +262,7 @@ describe('Processor', function() {
       var self = this;
 
       command
+          .inputOptions('-re') // Keep the fixture alive long enough for the signal.
           .usingPreset('divx')
           .on('start', function() {
             command.ffmpegProc.on('exit', function() {
@@ -296,6 +298,7 @@ describe('Processor', function() {
       this.files.push(testFile);
 
       var ffmpegJob = this.getCommand({ source: this.testfilebig, logger: testhelper.logger })
+          .inputOptions('-re') // Keep the fixture alive long enough for the signal.
           .usingPreset('divx');
 
       var startCalled = false;
@@ -332,6 +335,7 @@ describe('Processor', function() {
       this.files.push(testFile);
 
       var ffmpegJob = this.getCommand({ source: this.testfilebig, logger: testhelper.logger, timeout: 2 })
+          .inputOptions('-re') // Keep the fixture alive long enough for the signal.
           .usingPreset('divx');
 
       var startCalled = true;
@@ -1214,6 +1218,7 @@ describe('Processor', function() {
       var command = this.getCommand({ source: this.testfilebig, logger: testhelper.logger });
 
       command
+        .inputOptions('-re') // Keep the fixture alive long enough for the signal.
         .usingPreset('divx')
         .on('start', function() {
           setTimeout(function() {
