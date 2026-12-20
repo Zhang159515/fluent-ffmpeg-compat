@@ -12,7 +12,7 @@ This is an independent maintenance fork of [fluent-ffmpeg 2.1.3](https://github.
 
 ## Run the check
 
-Install Node.js 22 or 24 and an FFmpeg build on your PATH. From this checkout, run the following.
+Install Node.js 22.12+ or 24 and an FFmpeg build on your PATH. From this checkout, run the following.
 
 ```sh
 npm ci --ignore-scripts

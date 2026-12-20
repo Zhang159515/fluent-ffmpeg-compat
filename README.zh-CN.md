@@ -6,7 +6,7 @@
 
 ## 转码前先检查
 
-准备 Node.js 22 或 24 和 FFmpeg，在仓库根目录执行以下命令。
+准备 Node.js 22.12 及以上的 22.x 版本或 Node.js 24 和 FFmpeg，在仓库根目录执行以下命令。
 
 ```sh
 npm ci --ignore-scripts
