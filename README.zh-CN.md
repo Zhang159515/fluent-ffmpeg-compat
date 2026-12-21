@@ -6,14 +6,45 @@
 
 ## 转码前先检查
 
-准备 Node.js 22.12 及以上的 22.x 版本或 Node.js 24 和 FFmpeg，在仓库根目录执行以下命令。
+准备 Node.js 22.12 及以上的 22.x 版本或 Node.js 24，确保终端能运行 FFmpeg。在仓库根目录执行以下命令，无需准备视频。
 
 ```sh
-npm ci --ignore-scripts
-node bin/ffmpeg-compat.js --input lavfi --filter scale --encoder libx264 --output mp4 --smoke --json
+npm ci --ignore-scripts --omit=dev
+node bin/ffmpeg-compat.js --input lavfi --filter scale --probe-video rawvideo
 ```
 
-`--bin` 可指定 FFmpeg 路径，`--filter` 等参数可重复。退出码 0 表示列出的能力都找到了，1 表示缺少指定能力，2 表示参数、探测或试运行出了问题。`--smoke` 会实际生成一帧图像并缩放，输出给空封装器。检查指定编码器时只核对清单，硬件能否正常工作还需要实际转码。
+默认用 320×240、每秒 25 帧的测试图。实测 `rawvideo` 编码得到一个 115,200 字节的视频包。
+
+## 验证指定编码器
+
+在带 DV 编码器的构建上逐条执行下面三条命令。第二条预期会失败。
+
+```sh
+node bin/ffmpeg-compat.js --encoder dvvideo --smoke
+node bin/ffmpeg-compat.js --probe-video dvvideo --size 320x240 --json
+node bin/ffmpeg-compat.js --probe-video dvvideo --size 720x576 --rate 25
+```
+
+| 检查 | 本机 FFmpeg 4.4、7.1、9.0 的结果 | 退出码 |
+| --- | --- | ---: |
+| 查清单并做通用测试 | 找到 DV，单独的缩放测试通过 | 0 |
+| 320×240、每秒 25 帧试编码 | 找不到匹配的 DV 规格 | 2 |
+| 720×576、每秒 25 帧试编码 | 输出一个 144,000 字节的视频包 | 0 |
+
+- `--input`、`--output`、`--filter` 和 `--encoder` 只查清单，可重复。独立的 `--smoke` 测试将生成的一帧缩放到 16×16，交给空封装器。
+- `--probe-video 编码器名` 对合成画面实际编码，通过 `framecrc` 确认产生了非空视频包。试编码限时 10 秒，不保存视频。宽、高均为 16 到 4096 的偶数，帧率范围为 1 到 120，支持 `30000/1001` 这样的分数。
+- `--bin` 可指定 FFmpeg 路径。加 `--json` 可以读出 `video.listed`、`video.status`，以及 `video.packetBytes` 或 `video.error`。退出码 0 表示请求的检查全部通过，1 表示缺少指定能力或选择了非视频编码器，2 表示参数、程序查找、清单或试运行出错。
+
+单帧成功只覆盖当前尺寸、帧率和默认编码选项。使用指定设备、像素格式、解码器或容器时还应验证实际任务。若构建缺少 `testsrc2`、`lavfi` 或 `framecrc`，试编码也可能失败。
+
+## 在另一个项目中安装
+
+假设应用和本仓库位于同一父目录，在应用目录中运行下列命令。npm 11 使用 `--install-links` 可以把本地源码打包安装并解析运行依赖。直接链接到尚未安装依赖的外部目录可能报 `Cannot find module 'which'`。
+
+```sh
+npm install --install-links --ignore-scripts ../fluent-ffmpeg-compat
+npm exec --offline -- ffmpeg-compat --probe-video rawvideo
+```
 
 ## 在同一台机器上对照
 
@@ -25,7 +56,7 @@ node bin/ffmpeg-compat.js --input lavfi --filter scale --encoder libx264 --outpu
 | 7.1 | 436 | 484 | 484 |
 | 9.0 | 0 | 485 | 485 |
 
-`npm run test:compat` 会逐个核对滤镜名，并把实际视频流转成 160 × 90 的 PNG，再解码检查像素。要直接试用缩略图示例，可以执行以下命令。
+开发时先运行 `npm ci --ignore-scripts` 安装测试依赖。FFmpeg 需要包含上述两种视频编码器和合成测试所需组件。`npm run test:compat` 会逐个核对滤镜名，并把实际视频流转成 160 × 90 的 PNG，再解码检查像素。要直接试用缩略图示例，可以执行以下命令。
 
 ```sh
 node examples/thumbnail.js < test/assets/testvideo-43.avi > thumbnail.png

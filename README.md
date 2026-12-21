@@ -4,39 +4,51 @@
 
 # Fluent FFmpeg Compat
 
-Check whether a Node.js media pipeline can run on a particular machine, before processing the first video.
+Find missing FFmpeg filters and devices in Node.js. Test whether a listed video encoder can actually produce a packet at the size and frame rate you need.
 
-[Run the check](#run-the-check) · [Generate a thumbnail](#generate-a-thumbnail) · [Compatibility tests](compat) · [API reference](API.md) · [中文说明](README.zh-CN.md) · [Report a problem](https://github.com/Zhang159515/fluent-ffmpeg-compat/issues/new)
+[Quick start](#run-the-check) · [Try a real encode](#test-a-video-encoder) · [Install in an app](#install-in-an-app) · [Generate a thumbnail](#generate-a-thumbnail) · [Compatibility tests](compat) · [API reference](API.md) · [中文说明](README.zh-CN.md) · [Report a problem](https://github.com/Zhang159515/fluent-ffmpeg-compat/issues/new)
 
 This is an independent maintenance fork of [fluent-ffmpeg 2.1.3](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/tree/7a701f560f6cd0f152cdef22c8a03132c56afc7b). The original project [was discontinued](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/issues/1324). This fork focuses on capability discovery, process errors and deployment diagnostics for existing integrations.
 
 ## Run the check
 
-Install Node.js 22.12+ or 24 and an FFmpeg build on your PATH. From this checkout, run the following.
+With Node.js 22.12+ or 24 and FFmpeg on your PATH, run these commands in the checkout. No sample footage is required.
 
 ```sh
-npm ci --ignore-scripts
-node bin/ffmpeg-compat.js --input lavfi --filter scale --output mp4 --encoder libx264 --smoke
+npm ci --ignore-scripts --omit=dev
+node bin/ffmpeg-compat.js --input lavfi --filter scale --probe-video rawvideo
 ```
 
-Example from the FFmpeg 9.0 build used in local testing.
+Example from our FFmpeg 9.0 build.
 
 ```text
 FFmpeg | 414 formats, 485 filters, 199 encoders
 OK       input lavfi
-OK       output mp4
 OK       filter scale
-OK       encoder libx264
-OK       smoke test
+PASSED   rawvideo 320x240 at 25 fps | 115200 bytes
 ```
 
-Use `--bin /path/to/ffmpeg` to select a binary. Repeat flags to check multiple names. Add `--json` for automation. Each requested component is checked against the binary's listings. The optional smoke test separately generates a frame with `lavfi`, scales it to 16 × 16 and sends it to the null muxer. Verify your actual codecs and hardware with a representative job.
+## Test a video encoder
 
-| Exit | Meaning |
-| --- | --- |
-| 0 | All requested capabilities were found and the optional smoke test succeeded if enabled |
-| 1 | One or more named requirements are missing |
-| 2 | Invalid arguments, binary lookup failure, empty listing or failed smoke test |
+The same encoder can pass a listing check and fail to encode a frame. Try these commands separately on a build with DV support. The middle command should fail.
+
+```sh
+node bin/ffmpeg-compat.js --encoder dvvideo --smoke
+node bin/ffmpeg-compat.js --probe-video dvvideo --size 320x240 --json
+node bin/ffmpeg-compat.js --probe-video dvvideo --size 720x576 --rate 25
+```
+
+| Check | Result on our FFmpeg 4.4, 7.1 and 9.0 builds | Exit |
+| --- | --- | ---: |
+| Listing + generic smoke test | DV is listed and the separate scale test succeeds | 0 |
+| DV at 320×240, 25 fps | No matching DV profile | 2 |
+| DV at 720×576, 25 fps | One 144,000-byte video packet | 0 |
+
+- `--input`, `--output`, `--filter` and `--encoder` check names in the binary's listings. Repeat them to require several names. `--smoke` independently scales a synthetic frame to 16×16 and sends it to the null muxer.
+- `--probe-video NAME` runs one encoder with a synthetic `lavfi` test pattern. The [probe](lib/video-probe.js) requires a non-empty packet recorded by `framecrc`. It writes no media file and allows 10 seconds for encoding. The default is 320×240 at 25 fps. Use even dimensions from 16 to 4096 and a rate of 1–120 fps, including fractions such as `30000/1001`.
+- `--bin /path/to/ffmpeg` selects the executable. With `--json`, read `video.listed`, `video.status` and either `video.packetBytes` or `video.error`. Exit 0 means all requested checks passed. Exit 1 means a requirement is missing or the named probe encoder is not a video encoder. Exit 2 indicates invalid arguments, a lookup error, an empty listing or a failed test.
+
+A pass covers this one synthetic frame with default encoder settings. A device-specific setup, a custom pixel format, decoding, or an output container may still need a representative job. A failed probe can also indicate a build without `testsrc2`, `lavfi` or `framecrc`.
 
 ## Generate a thumbnail
 
@@ -46,7 +58,14 @@ node examples/thumbnail.js < test/assets/testvideo-43.avi > thumbnail.png
 
 The [stream example](examples/thumbnail.js) reads a video from standard input and writes a single 160 × 90 PNG. The regression test decodes the PNG and checks its dimensions and RGB pixels.
 
-To use a local checkout in another project, run `npm install ./fluent-ffmpeg-compat` and use the scoped name below. The package is distributed from source.
+## Install in an app
+
+If your app and this checkout are sibling directories, run this from the app. The package is distributed from source. With npm 11, `--install-links` packs a copy with runtime dependencies. An ordinary link to a clean external checkout can fail with `Cannot find module 'which'`.
+
+```sh
+npm install --install-links --ignore-scripts ../fluent-ffmpeg-compat
+npm exec --offline -- ffmpeg-compat --probe-video rawvideo
+```
 
 ```js
 const ffmpeg = require('@zhang159515/fluent-ffmpeg-compat');
@@ -73,7 +92,7 @@ On macOS arm64 with Node.js 24.24.0, each row used the same FFmpeg executable fo
 | 7.1 | 436 | 484 | 484 | no → yes |
 | 9.0 | 0 | 485 | 485 | no → yes |
 
-Run `npm run test:compat` with FFmpeg available. This compares the list of filter names, exercises the CLI and tests process failures. To compare with another checkout, use `node examples/compare.js /path/to/node_modules/fluent-ffmpeg`. Set `FFMPEG_PATH` to an absolute path when testing multiple binaries.
+For development, install the test dependencies with `npm ci --ignore-scripts`. Run `npm run test:compat` with FFmpeg including `dvvideo`, `rawvideo`, `testsrc2`, `lavfi` and `framecrc`. This compares the list of filter names, exercises the CLI and tests process failures. To compare with another checkout, use `node examples/compare.js /path/to/node_modules/fluent-ffmpeg`. Set `FFMPEG_PATH` to an absolute path when testing multiple binaries.
 
 `npm test` also runs the inherited suite. It requires `ffprobe`. When neither `flvmeta` nor `flvtool2` is on PATH, only the three tests that depend on finding these optional tools are automatically skipped. The explicit path setters are still tested. Use `FLVTOOL2_PRESENT=no` to skip the entire optional tool group. The original remote I/O and obsolete Node 0.8 tests remain skipped. The process timing tests read their source in real time so a fast computer cannot finish the fixture before a scheduled kill.
 

@@ -88,3 +88,77 @@ test('in-memory video input produces a decodable 160 × 90 PNG thumbnail', async
   assert.equal(pixels.length, 160 * 90 * 3);
   assert.ok(new Set(pixels).size > 1);
 });
+
+test('video probe confirms a non-empty packet at a fractional frame rate', () => {
+  const {status, report} = doctor('--probe-video', 'rawvideo', '--rate', '30000/1001');
+  assert.equal(status, 0, JSON.stringify(report));
+  assert.equal(report.ok, true);
+  assert.equal(report.smoke, 'skipped');
+  assert.deepEqual(report.video, {
+    name: 'rawvideo', size: '320x240', rate: '30000/1001',
+    listed: true, status: 'passed', packetBytes: 115200
+  });
+});
+
+test('a listed DV encoder passes the generic smoke test but rejects an invalid frame size', () => {
+  const plain = doctor('--encoder', 'dvvideo', '--smoke');
+  assert.equal(plain.status, 0, JSON.stringify(plain.report));
+  assert.equal(Object.hasOwn(plain.report, 'video'), false);
+
+  const bad = doctor('--encoder', 'dvvideo', '--probe-video', 'dvvideo');
+  assert.equal(bad.status, 2);
+  assert.equal(bad.report.ok, false);
+  assert.equal(bad.report.checks[0].available, true);
+  assert.equal(bad.report.video.listed, true);
+  assert.equal(bad.report.video.status, 'failed');
+  assert.ok(bad.report.video.error);
+
+  const good = doctor('--probe-video', 'dvvideo', '--size', '720x576', '--rate', '25');
+  assert.equal(good.status, 0, JSON.stringify(good.report));
+  assert.equal(good.report.video.packetBytes, 144000);
+});
+
+test('unlisted and audio encoders skip the video probe with exit 1', () => {
+  for (const [name, listed] of [['no_such_encoder', false], ['pcm_s16le', true]]) {
+    const {status, report} = doctor('--probe-video', name);
+    assert.equal(status, 1);
+    assert.equal(report.ok, false);
+    assert.equal(report.video.listed, listed);
+    assert.equal(report.video.status, 'skipped');
+    assert.ok(report.video.error);
+  }
+});
+
+test('a successful video probe cannot hide another missing requirement', () => {
+  const {status, report} = doctor('--filter', 'no_such_filter', '--probe-video', 'rawvideo');
+  assert.equal(status, 1);
+  assert.equal(report.ok, false);
+  assert.equal(report.video.status, 'passed');
+});
+
+test('bad probe arguments fail before any executable lookup', () => {
+  for (const args of [
+    ['--size', '720x576'], ['--rate', '25'],
+    ['--probe-video', 'rawvideo', '--probe-video', 'dvvideo'],
+    ['--probe-video', 'rawvideo', '--size', '320x240', '--size', '720x576'],
+    ['--probe-video', 'rawvideo', '--size', '720x575'],
+    ['--probe-video', 'rawvideo', '--size', '8192x8192'],
+    ['--probe-video', 'rawvideo', '--size', '32x32,scale=16:16'],
+    ['--probe-video', 'rawvideo', '--rate', '25/0'],
+    ['--probe-video', 'rawvideo', '--rate', '121'],
+    ['--probe-video', 'rawvideo', '--rate', '25:duration=10'],
+    ['--probe-video', 'rawvideo -y']
+  ]) {
+    const {status, report} = doctor('--bin', missing, ...args);
+    assert.equal(status, 2);
+    assert.match(report.error, /--(size|rate|probe-video)/);
+  }
+});
+
+test('packet check ignores metadata and empty output, including a zero byte packet', () => {
+  const { packetBytes } = require('../lib/video-probe');
+  for (const output of ['', '#software: Lavf\n#dimensions 0: 320x240\n', '0, 0, 0, 1, 0, 0x0\n']) {
+    assert.throws(() => packetBytes(output), /no non-empty video packet/);
+  }
+  assert.equal(packetBytes('#tb 0: 1/25\r\n0,  0, 0, 1, 1234, 0x1234, S=1\r\n'), 1234);
+});

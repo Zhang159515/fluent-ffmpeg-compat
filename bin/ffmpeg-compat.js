@@ -2,14 +2,18 @@
 'use strict';
 
 const ffmpeg = require('..');
+const { videoOptions, probeVideo } = require('../lib/video-probe');
 const { promisify, parseArgs } = require('node:util');
 
 const usage = [
   'Usage: ffmpeg-compat [--bin PATH] [--smoke] [--json]',
   '       [--filter NAME] [--encoder NAME] [--input FORMAT] [--output FORMAT]',
+  '       [--probe-video NAME [--size WxH] [--rate FPS]]',
   '',
-  'Repeat a requirement to check several names. The optional smoke test',
-  'generates one video frame, scales it and discards it through the null muxer.',
+  'Repeat --input, --output, --encoder or --filter for listing checks.',
+  '--probe-video encodes one synthetic frame at 320x240 and 25 fps by default.',
+  'Use even dimensions (16 to 4096) and 1 to 120 fps, e.g. 30000/1001.',
+  '--smoke scales one frame separately and discards it through the null muxer.',
   'Exit 0 = ready, 1 = requirement missing, 2 = invalid arguments or probe failed.'
 ].join('\n');
 
@@ -28,12 +32,15 @@ function smoke() {
 
 async function run(args) {
   const list = {type: 'string', multiple: true, default: []};
+  const single = {type: 'string', multiple: true};
   const { values } = parseArgs({args, options: {
     bin: {type: 'string'}, smoke: {type: 'boolean'}, json: {type: 'boolean'},
     help: {type: 'boolean', short: 'h'},
+    'probe-video': single, size: single, rate: single,
     filter: list, encoder: list, input: list, output: list
   }});
   if (values.help) return console.log(usage);
+  const video = videoOptions(values);
   if (values.bin !== undefined) {
     if (!values.bin) throw new Error('--bin needs an executable path');
     ffmpeg.setFfmpegPath(values.bin);
@@ -67,6 +74,12 @@ async function run(args) {
     counts, checks,
     smoke: values.smoke ? await smoke() : 'skipped'
   };
+  if (video) {
+    const cmd = ffmpeg();
+    const binary = await promisify(cmd._getFfmpegPath.bind(cmd))();
+    result.video = await probeVideo(binary, encoders, video);
+    if (result.video.status !== 'passed') result.ok = false;
+  }
   if (values.json) console.log(JSON.stringify(result, null, 2));
   else {
     console.log('FFmpeg | %d formats, %d filters, %d encoders',
@@ -75,8 +88,14 @@ async function run(args) {
       console.log('%s  %s %s', item.available ? 'OK     ' : 'MISSING', item.kind, item.name);
     }
     if (values.smoke) console.log('OK       smoke test');
+    if (result.video) {
+      const v = result.video;
+      const detail = v.status === 'passed' ? v.packetBytes + ' bytes' : v.error;
+      console.log('%s  %s %s at %s fps | %s',
+        v.status.toUpperCase().padEnd(7), v.name, v.size, v.rate, detail);
+    }
   }
-  if (!result.ok) process.exitCode = 1;
+  if (!result.ok) process.exitCode = result.video?.status === 'failed' ? 2 : 1;
 }
 
 const args = process.argv.slice(2);
