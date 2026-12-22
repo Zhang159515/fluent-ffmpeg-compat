@@ -12,7 +12,7 @@ This is an independent maintenance fork of [fluent-ffmpeg 2.1.3](https://github.
 
 ## Run the check
 
-With Node.js 22.12+ or 24 and FFmpeg on your PATH, run these commands in the checkout. No sample footage is required.
+With Node.js and FFmpeg on your PATH, run these commands in the checkout. We tested the CLI on Node.js 22 and 24. No sample footage is required.
 
 ```sh
 npm ci --ignore-scripts --omit=dev
@@ -48,7 +48,17 @@ node bin/ffmpeg-compat.js --probe-video dvvideo --size 720x576 --rate 25
 - `--probe-video NAME` runs one encoder with a synthetic `lavfi` test pattern. The [probe](lib/video-probe.js) requires a non-empty packet recorded by `framecrc`. It writes no media file and allows 10 seconds for encoding. The default is 320×240 at 25 fps. Use even dimensions from 16 to 4096 and a rate of 1–120 fps, including fractions such as `30000/1001`.
 - `--bin /path/to/ffmpeg` selects the executable. With `--json`, read `video.listed`, `video.status` and either `video.packetBytes` or `video.error`. Exit 0 means all requested checks passed. Exit 1 means a requirement is missing or the named probe encoder is not a video encoder. Exit 2 indicates invalid arguments, a lookup error, an empty listing or a failed test.
 
-A pass covers this one synthetic frame with default encoder settings. A device-specific setup, a custom pixel format, decoding, or an output container may still need a representative job. A failed probe can also indicate a build without `testsrc2`, `lavfi` or `framecrc`.
+### When FFmpeg changes the frame rate
+
+On our FFmpeg 4.4, 7.1 and 9.0 builds, the MPEG-1 encoder can silently turn a request for 120 fps into 60 fps. Try this with a build that includes `mpeg1video`.
+
+```sh
+node bin/ffmpeg-compat.js --probe-video mpeg1video --rate 120 --json
+```
+
+The probe uses the output time base and packet duration in the [framecrc report](https://ffmpeg.org/ffmpeg-formats.html#framecrc) to check the requested rate. A mismatch or missing timing fails the probe (exit 2). In this example, `video.rate` retains the request (`"120"`) and `video.error` reports the 60 fps timing. Equivalent rates such as `50/2` and `25` match.
+
+A pass covers one synthetic frame with default encoder settings. It does not measure sustained throughput or inspect the encoded bitstream. A device-specific setup, a custom pixel format, decoding, or an output container may still need a representative job. A failed probe can also indicate a build without `testsrc2`, `lavfi` or `framecrc`.
 
 ## Generate a thumbnail
 
@@ -92,7 +102,7 @@ On macOS arm64 with Node.js 24.24.0, each row used the same FFmpeg executable fo
 | 7.1 | 436 | 484 | 484 | no → yes |
 | 9.0 | 0 | 485 | 485 | no → yes |
 
-For development, install the test dependencies with `npm ci --ignore-scripts`. Run `npm run test:compat` with FFmpeg including `dvvideo`, `rawvideo`, `testsrc2`, `lavfi` and `framecrc`. This compares the list of filter names, exercises the CLI and tests process failures. To compare with another checkout, use `node examples/compare.js /path/to/node_modules/fluent-ffmpeg`. Set `FFMPEG_PATH` to an absolute path when testing multiple binaries.
+For development, use Node.js 22.12+ on the 22.x line or Node.js 24. Install the test dependencies with `npm ci --ignore-scripts`. Run `npm run test:compat` with FFmpeg including `dvvideo`, `rawvideo`, `testsrc2`, `lavfi` and `framecrc`. This compares the list of filter names, exercises the CLI and tests process failures. To compare with another checkout, use `node examples/compare.js /path/to/node_modules/fluent-ffmpeg`. Set `FFMPEG_PATH` to an absolute path when testing multiple binaries.
 
 `npm test` also runs the inherited suite. It requires `ffprobe`. When neither `flvmeta` nor `flvtool2` is on PATH, only the three tests that depend on finding these optional tools are automatically skipped. The explicit path setters are still tested. Use `FLVTOOL2_PRESENT=no` to skip the entire optional tool group. The original remote I/O and obsolete Node 0.8 tests remain skipped. The process timing tests read their source in real time so a fast computer cannot finish the fixture before a scheduled kill.
 

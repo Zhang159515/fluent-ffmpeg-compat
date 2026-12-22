@@ -162,3 +162,42 @@ test('packet check ignores metadata and empty output, including a zero byte pack
   }
   assert.equal(packetBytes('#tb 0: 1/25\r\n0,  0, 0, 1, 1234, 0x1234, S=1\r\n'), 1234);
 });
+
+test('packet timing uses both the time base and duration, including equivalent fractions', () => {
+  const { packetBytes } = require('../lib/video-probe');
+  const packet = (base, ticks) =>
+    '#tb 0: ' + base + '\r\n0, 0, 0, ' + ticks + ', 4321, 0x0, S=1\r\n';
+  assert.equal(packetBytes(packet('1/90000', '3600'), '50/2'), 4321);
+  assert.equal(packetBytes(packet('1/90000', '3003'), '30000/1001'), 4321);
+  assert.throws(() => packetBytes(packet('1/25', '1'), '27'), /27 fps.*25 fps/);
+  assert.throws(() => packetBytes(packet('1/120', '2'), '120'), /120 fps.*60 fps/);
+  assert.throws(() => packetBytes(packet('1001/30000', '1'), '30'), /30 fps.*30000\/1001 fps/);
+});
+
+test('missing or invalid packet timing cannot confirm the requested frame rate', () => {
+  const { packetBytes } = require('../lib/video-probe');
+  for (const header of ['', '#tb 1: 1/25', '#tb 0: 0/25', '#tb 0: 1/0', '#tb 0: bad']) {
+    assert.throws(() => packetBytes(header + '\n0, 0, 0, 1, 100, 0x0', '25'), /timing/);
+  }
+  for (const duration of ['0', '-1', '', 'N/A', '1.2']) {
+    assert.throws(() => packetBytes('#tb 0: 1/25\n0, 0, 0, ' + duration + ', 100, 0x0', '25'), /timing/);
+  }
+});
+
+test('MPEG-1 cannot silently substitute another rate on the video probe', t => {
+  const mpeg = rate => doctor('--probe-video', 'mpeg1video', '--rate', rate);
+  const control = mpeg('50/2');
+  if (control.report.video?.listed === false) return t.skip('This build has no MPEG-1 encoder');
+  assert.equal(control.status, 0, JSON.stringify(control.report));
+  assert.equal(control.report.video.rate, '50/2');
+  for (const requested of ['27', '120']) {
+    const { status, report } = mpeg(requested);
+    assert.equal(status, 2, JSON.stringify(report));
+    assert.equal(report.ok, false);
+    assert.equal(report.video.status, 'failed');
+    assert.equal(report.video.rate, requested);
+    assert.ok(report.video.error);
+    const raw = doctor('--probe-video', 'rawvideo', '--rate', requested);
+    assert.equal(raw.status, 0, JSON.stringify(raw.report));
+  }
+});

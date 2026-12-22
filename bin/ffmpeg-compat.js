@@ -13,6 +13,7 @@ const usage = [
   'Repeat --input, --output, --encoder or --filter for listing checks.',
   '--probe-video encodes one synthetic frame at 320x240 and 25 fps by default.',
   'Use even dimensions (16 to 4096) and 1 to 120 fps, e.g. 30000/1001.',
+  'The probe fails if output packet timing is missing or differs from the requested rate.',
   '--smoke scales one frame separately and discards it through the null muxer.',
   'Exit 0 = ready, 1 = requirement missing, 2 = invalid arguments or probe failed.'
 ].join('\n');

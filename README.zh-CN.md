@@ -6,7 +6,7 @@
 
 ## 转码前先检查
 
-准备 Node.js 22.12 及以上的 22.x 版本或 Node.js 24，确保终端能运行 FFmpeg。在仓库根目录执行以下命令，无需准备视频。
+确保终端能运行 Node.js 和 FFmpeg。命令行工具在 Node.js 22 和 24 上通过了测试。在仓库根目录执行以下命令，无需准备视频。
 
 ```sh
 npm ci --ignore-scripts --omit=dev
@@ -35,7 +35,17 @@ node bin/ffmpeg-compat.js --probe-video dvvideo --size 720x576 --rate 25
 - `--probe-video 编码器名` 对合成画面实际编码，通过 `framecrc` 确认产生了非空视频包。试编码限时 10 秒，不保存视频。宽、高均为 16 到 4096 的偶数，帧率范围为 1 到 120，支持 `30000/1001` 这样的分数。
 - `--bin` 可指定 FFmpeg 路径。加 `--json` 可以读出 `video.listed`、`video.status`，以及 `video.packetBytes` 或 `video.error`。退出码 0 表示请求的检查全部通过，1 表示缺少指定能力或选择了非视频编码器，2 表示参数、程序查找、清单或试运行出错。
 
-单帧成功只覆盖当前尺寸、帧率和默认编码选项。使用指定设备、像素格式、解码器或容器时还应验证实际任务。若构建缺少 `testsrc2`、`lavfi` 或 `framecrc`，试编码也可能失败。
+### FFmpeg 自动改变帧率时
+
+在本机 FFmpeg 4.4、7.1、9.0 的构建中，MPEG-1 编码器收到每秒 120 帧的请求后，会按每秒 60 帧输出。可在包含 `mpeg1video` 的环境中复现。
+
+```sh
+node bin/ffmpeg-compat.js --probe-video mpeg1video --rate 120 --json
+```
+
+工具使用 [framecrc 报告](https://ffmpeg.org/ffmpeg-formats.html#framecrc)中的时间基和视频包持续时长核对帧率。两者换算出的帧率与请求不符，或缺少有效计时信息时，试编码失败并返回退出码 2。上例的 `video.rate` 保留请求值 `"120"`，`video.error` 会提示视频包对应每秒 60 帧。`50/2` 和 `25` 等值，按同一帧率处理。
+
+单帧测试只检查当前配置下的视频包，不测持续编码性能，也不解析视频码流。使用指定设备、像素格式、解码器或容器时还应验证实际任务。若构建缺少 `testsrc2`、`lavfi` 或 `framecrc`，试编码也可能失败。
 
 ## 在另一个项目中安装
 
@@ -56,7 +66,7 @@ npm exec --offline -- ffmpeg-compat --probe-video rawvideo
 | 7.1 | 436 | 484 | 484 |
 | 9.0 | 0 | 485 | 485 |
 
-开发时先运行 `npm ci --ignore-scripts` 安装测试依赖。FFmpeg 需要包含上述两种视频编码器和合成测试所需组件。`npm run test:compat` 会逐个核对滤镜名，并把实际视频流转成 160 × 90 的 PNG，再解码检查像素。要直接试用缩略图示例，可以执行以下命令。
+开发测试请使用 Node.js 22.x（至少 22.12）或 24，先运行 `npm ci --ignore-scripts` 安装测试依赖。FFmpeg 需要包含 `dvvideo`、`rawvideo` 和合成测试所需组件。`npm run test:compat` 会逐个核对滤镜名，并把实际视频流转成 160 × 90 的 PNG，再解码检查像素。要直接试用缩略图示例，可以执行以下命令。
 
 ```sh
 node examples/thumbnail.js < test/assets/testvideo-43.avi > thumbnail.png
