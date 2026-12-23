@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Compare how fluent-ffmpeg 2.1.3 and Fluent FFmpeg Compat read ffmpeg -filters. Try FFmpeg 9 and 7 samples, or paste a filter list locally.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Why is fluent-ffmpeg missing filters? · Fluent FFmpeg Compat</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fb;color:#142339;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1016px,93%);margin:auto;padding:20px 0}
+header,.row,nav,footer,.head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row,footer,.head{justify-content:space-between}
+header{padding-bottom:16px;border-bottom:1px solid #d5deea}
+a{color:#1259a2;text-underline-offset:3px;font-weight:600}
+.brand{color:#142339;text-decoration:none;display:inline-flex;align-items:center;gap:10px}
+.brand span{background:#142339;color:#98e6fb;border-radius:9px;padding:4px 8px;font:700 20px monospace}
+h1{font-size:clamp(1.8rem,4.2vw,2.8rem);letter-spacing:-.035em;line-height:1.15;margin:28px 0 8px;text-wrap:balance}h1 span{white-space:nowrap}
+p{margin:0 0 16px;color:#41556d}h2{font-size:18px;margin:0}
+code,textarea,.chip{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+button,input,textarea{color:inherit;background:#fff;border:1px solid #b9c9da;border-radius:8px;font:inherit}
+button,input{padding:8px 13px;font-size:14px;min-height:40px;font-weight:600}
+button{cursor:pointer}button:hover{border-color:#1259a2}
+button[aria-pressed=true]{background:#142339;color:white;border-color:#142339}
+:focus-visible{outline:3px solid #1181d0;outline-offset:3px}
+nav{margin:19px 0 12px;gap:7px}
+.panel{background:#142339;color:white;border-radius:14px;padding:21px 24px 18px}
+.head{color:#c0cee3;font-size:14px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:15px 0 14px}
+.metric{display:grid;gap:7px}
+.metric div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.metric span{font-size:14px}
+strong{font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
+.accent{color:#94ecff}
+.track{border-radius:5px;height:7px;background:#35485f;overflow:hidden}
+.track b{display:block;height:100%;background:#b5c9e2}
+.accent b{background:#94ecff}
+#verdict{color:#fff;margin:0;font-size:16px}
+#warning{color:#ffdb9c;font-size:14px;margin:4px 0 0}
+.card{border:1px solid #d8e1ec;background:white;border-radius:14px;padding:19px 23px;margin:14px 0}
+#names{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0;max-height:225px;overflow:auto;padding:2px}
+.chip{display:inline-block;padding:5px 10px;background:#def5fb;color:#09516b;border:1px solid #b3e2ef;font-size:14px;border-radius:6px;overflow-wrap:anywhere;max-width:100%}
+small,footer,summary,#help{font-size:14px}
+summary{cursor:pointer;font-weight:600;color:#1259a2}details p{margin:10px 0 0}
+#help{padding-top:8px;margin:0}
+textarea{width:100%;min-height:138px;display:block;margin:10px 0;padding:12px;white-space:pre;overflow:auto;resize:vertical;font:14px/1.55 ui-monospace,Consolas,monospace;background:#f7f9fc}
+input{max-width:100%;min-width:0;font-weight:400}
+footer{align-items:flex-start;color:#41556d;padding:6px 0 16px}
+footer p{max-width:640px;margin:0}
+[hidden]{display:none!important}
+@media(max-width:600px){
+  main{padding-top:12px}.brand{font-size:14px}header{gap:6px}h1{margin-top:20px}
+  .card,.panel{padding:16px}.metrics{gap:14px}.metric span{font-size:13px}
+  .metric div{align-items:flex-start;flex-direction:column;gap:9px}
+  .metric{grid-template-rows:1fr 7px}.metric strong{margin-top:auto}
+  input{width:100%;font-size:16px}button{padding:8px 10px}nav{gap:5px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a class="brand" href="https://github.com/Zhang159515/fluent-ffmpeg-compat"><span aria-hidden="true">&gt;_</span> Fluent FFmpeg Compat ↗</a>
+  <button type="button" id="lang" lang="zh-CN">中文</button>
+</header>
+<h1 data-label="title">Why is fluent-ffmpeg missing filters?</h1>
+<p data-label="intro">Compare two parsers on the same list. Try a sample or paste your own FFmpeg output.</p>
+<noscript>Enable JavaScript to compare the listings. 请启用 JavaScript 查看对比结果。</noscript>
+<nav aria-label="Filter list">
+  <button type="button" data-source="9" aria-pressed="true">FFmpeg 9.0</button>
+  <button type="button" data-source="7" aria-pressed="false">FFmpeg 7.1</button>
+  <button type="button" data-source="mine" data-label="paste" aria-pressed="false">Paste my list</button>
+</nav>
+<section class="card" id="custom" hidden>
+  <div class="row"><label for="input"><b data-label="run">Paste the output of</b> <code>ffmpeg -hide_banner -filters</code></label><button id="clear" data-label="clear">Clear</button></div>
+  <textarea id="input" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="privacy"></textarea>
+  <small id="privacy" data-label="privacy">Keep leading spaces. This page processes text in this tab and never uploads it. Only paste a filter list.</small>
+</section>
+<section class="panel" aria-live="polite" aria-atomic="true">
+  <div class="head"><span id="sample"></span><span data-label="unit">Unique filter names</span></div>
+  <div class="metrics">
+    <div class="metric"><div><span>fluent-ffmpeg 2.1.3</span><strong id="old">–</strong></div><div class="track"><b id="oldBar"></b></div></div>
+    <div class="metric accent"><div><span>Fluent FFmpeg Compat</span><strong id="now">–</strong></div><div class="track"><b id="nowBar"></b></div></div>
+  </div>
+  <p id="verdict"></p><p id="warning"></p>
+</section>
+<section class="card">
+  <div class="row"><h2 id="caption"></h2><input type="search" id="find" placeholder="Filter by name" aria-label="Filter by name" autocomplete="off"></div>
+  <div id="names"></div>
+  <details id="source">
+    <summary data-label="source">Inspect the sample lines</summary>
+    <textarea id="lines" readonly aria-label="Sample lines" spellcheck="false"></textarea>
+  </details>
+  <p id="help" data-label="help">The older pattern expects three flag positions when flags are present, and misses variable input or output counts such as N→N. The samples show two flag positions in 9.0 and three in 7.1.</p>
+</section>
+<footer>
+<p data-label="scope">This compares listing syntax only. To test an encoder, run the one-frame check on your machine.</p>
+<a id="guide" href="https://github.com/Zhang159515/fluent-ffmpeg-compat#test-a-video-encoder" data-label="guide">Try the encoder check ↗</a>
+</footer>
+</main>
+<template id="s9"> .. amix              N-&gt;A       Audio mixing.
+ T. volume            A-&gt;A       Change input volume.
+ .. fps               V-&gt;V       Force constant framerate.
+ TS overlay           VV-&gt;V      Overlay a video source on top of the input.
+ .. scale             V-&gt;V       Scale the input video size and/or convert the image format.
+ .. concat            N-&gt;N       Concatenate audio and video streams.</template>
+<template id="s7"> ..C amix              N-&gt;A       Audio mixing.
+ T.C volume            A-&gt;A       Change input volume.
+ ... fps               V-&gt;V       Force constant framerate.
+ TSC overlay           VV-&gt;V      Overlay a video source on top of the input.
+ ..C scale             V-&gt;V       Scale the input video size and/or convert the image format.
+ ..C concat            N-&gt;N       Concatenate audio and video streams.</template>
+<script>
+'use strict';
+// Compare filter names with the respective expressions in lib/capabilities.js.
+// Original: fluent-ffmpeg 2.1.3, commit 7a701f5. Both use MIT, see LICENSE.
+const legacy = /^(?: [T\.][S\.][C\.] )?([^ ]+) +(AA?|VV?|\|)->(AA?|VV?|\|) +(.*)$/;
+const compat = /^\s*(?:[T.][S.][C.]?\s+)?(\S+)\s+([AV]+|N|\|)->([AV]+|N|\|)\s+(.+)$/;
+function compare(text) {
+  const oldNames = new Set(), newNames = new Set(), unknown = [];
+  for (const [i, line] of text.split(/\r\n|\r|\n/).entries()) {
+    const a = legacy.exec(line), b = compat.exec(line);
+    if (a) oldNames.add(a[1]);
+    if (b) newNames.add(b[1]);
+    if (!a && !b && line.includes('->')) unknown.push(i + 1);
+  }
+  return { oldNames, newNames, unknown };
+}
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const zh = {
+  title:'为什么 fluent-ffmpeg 会漏掉滤镜？',
+  intro:'让两个版本读取同一份清单。切换示例，或粘贴你自己的 FFmpeg 输出。',
+  paste:'粘贴清单', run:'粘贴这条命令的输出', clear:'清空',
+  privacy:'请保留每行开头的空格。只需粘贴滤镜清单，内容在当前标签页处理，不会上传。',
+  unit:'识别到的滤镜名称数（去重）',source:'展开示例原文',
+  help:'旧版遇到标记时要求有三个标记位，也会漏掉 N→N 等可变输入或输出。这里的 9.0 样例有两个标记位，7.1 样例有三个。',
+  scope:'这里仅比较清单解析效果。要验证编码器能否工作，请在自己的机器上试编码一帧。',
+  guide:'查看试编码步骤 ↗'
+};
+const labels = [...document.querySelectorAll('[data-label]')];
+const en = Object.fromEntries(labels.map(el => [el.dataset.label, el.textContent]));
+const choices = [...document.querySelectorAll('[data-source]')];
+let lang = location.hash === '#zh' ? 'zh' : 'en', current = '9', extra = [];
+const say = (a, b) => lang === 'zh' ? b : a;
+function list() {
+  const term = $('find').value.trim().toLowerCase();
+  const visible = extra.filter(name => name.toLowerCase().includes(term));
+  $('caption').textContent = say('Found only by Compat', '仅维护版识别') + ' · ' +
+    (term ? visible.length + ' / ' : '') + extra.length;
+  const chips = visible.map(name => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.textContent = name;
+    return chip;
+  });
+  $('names').replaceChildren(...chips);
+  if (!visible.length && term) $('names').textContent = say('No matching names.', '没有匹配的名称。');
+  $('names').hidden = !extra.length;
+  $('find').hidden = !extra.length;
+  $('names').scrollTop = 0;
+}
+function render() {
+  const mine = current === 'mine';
+  for (const button of choices) button.setAttribute('aria-pressed', String(button.dataset.source === current));
+  $('custom').hidden = !mine;
+  $('source').hidden = mine;
+  const text = mine ? $('input').value : $('s' + current).content.textContent;
+  if (!mine) $('lines').value = text;
+  $('sample').textContent = mine ? say('Your list', '你的清单') :
+    (current === '9' ? 'FFmpeg 9.0' : 'FFmpeg 7.1') + say(' · 6-line excerpt',' · 仅选取 6 行');
+  const oversized = text.length > 300000 || /[^\r\n]{4097}/.test(text);
+  const {oldNames, newNames, unknown} = compare(oversized ? '' : text);
+  const total = new Set([...oldNames, ...newNames]).size;
+  extra = [...newNames].filter(name => !oldNames.has(name)).sort();
+  for (const [id, count] of [['old', oldNames.size], ['now', newNames.size]]) {
+    $(id).textContent = total ? String(count) : '–';
+    $(id+'Bar').style.width = (total ? 100 * count / total : 0) + '%';
+  }
+  let message;
+  if (oversized) message = say('Use up to 300,000 characters and 4,096 per line.', '请限制在 30 万字符内，单行不超过 4096 字符。');
+  else if (!text.trim()) message = say('Paste a filter list above to start.', '在上方粘贴清单后即可对比。');
+  else if (!total) message = say('No filter rows recognized. Check the command and keep the spacing.', '未识别到滤镜行，请检查命令并保留原始空格。');
+  else if (extra.length) message = say(
+    'Compat found ' + extra.length + (extra.length === 1 ? ' name' : ' names') + ' that 2.1.3 missed.',
+    '维护版识别出原版漏掉的 ' + extra.length + ' 个滤镜。');
+  else message = say('Compat found no additional names.', '维护版没有识别到额外的滤镜。');
+  const missing = total - newNames.size;
+  const warnings = [];
+  if (missing) warnings.push(say('Names found only by 2.1.3 · ', '仅原版识别的数量为 ') + missing);
+  if (unknown.length) warnings.push(say('Unrecognized rows containing arrows · first line numbers ', '未识别的带箭头行，前几处行号为 ') + unknown.slice(0,5).join(', '));
+  $('verdict').textContent = message;
+  $('warning').textContent = warnings.join(' · ');
+  $('caption').hidden = !extra.length;
+  list();
+}
+function translate() {
+  document.documentElement.lang = say('en','zh-CN');
+  $('lang').lang = say('zh-CN','en');
+  $('lang').textContent = say('中文','English');
+  const strings = lang === 'zh' ? zh : en;
+  for (const el of labels) el.textContent = strings[el.dataset.label];
+  const parts = strings.title.split('fluent-ffmpeg');
+  const library = document.createElement('span');
+  library.textContent = 'fluent-ffmpeg';
+  document.querySelector('h1').replaceChildren(parts[0], library, parts[1]);
+  document.title = strings.title + ' · Fluent FFmpeg Compat';
+  document.querySelector('nav').setAttribute('aria-label', say('Filter list', '滤镜清单'));
+  $('lines').setAttribute('aria-label',say('Sample lines','示例原文'));
+  $('find').placeholder = say('Filter by name','查找滤镜名称');
+  $('find').setAttribute('aria-label', $('find').placeholder);
+  $('guide').href = 'https://github.com/Zhang159515/fluent-ffmpeg-compat' +
+    say('#test-a-video-encoder','/blob/master/README.zh-CN.md#验证指定编码器');
+  render();
+}
+for (const button of choices) button.addEventListener('click', () => {
+  if (current !== button.dataset.source) $('find').value = '';
+  current = button.dataset.source;
+  render();
+  if (current === 'mine') $('input').focus();
+});
+$('input').addEventListener('input', () => { $('find').value = ''; render(); });
+$('find').addEventListener('input', list);
+$('clear').addEventListener('click', () => {
+  $('input').value = $('find').value = '';
+  render();
+  $('input').focus();
+});
+$('lang').addEventListener('click', () => { lang = say('zh','en'); translate(); });
+translate();
+</script>
+</body>
+</html>

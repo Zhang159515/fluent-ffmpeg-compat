@@ -1,8 +1,14 @@
 # Fluent FFmpeg Compat · 转码环境检查
 
-[English](README.md) · [命令行源码](bin/ffmpeg-compat.js) · [回归测试](compat) · [试用反馈](https://github.com/Zhang159515/fluent-ffmpeg-compat/issues/new)
+[**在线对比滤镜**](https://zhang159515.github.io/fluent-ffmpeg-compat/#zh) · [English](README.md) · [命令行源码](bin/ffmpeg-compat.js) · [回归测试](compat) · [试用反馈](https://github.com/Zhang159515/fluent-ffmpeg-compat/issues/new)
 
 原版 fluent-ffmpeg 已归档。这个独立维护分支面向需要继续使用原有 Node.js 调用方式的项目，重点修复设备和滤镜识别、进程启动失败及切换 FFmpeg 版本后的缓存问题。
+
+## 为什么会漏掉滤镜？
+
+[打开浏览器示例](https://zhang159515.github.io/fluent-ffmpeg-compat/#zh)，也可以下载[单文件版](docs/index.html)离线使用。每个示例都从实测清单中摘出 6 行。FFmpeg 9.0 的标记位缩减为两列，原版 fluent-ffmpeg 2.1.3 在示例中一个也没读出。7.1 的示例能读出 4 个，漏掉了输入数量可变的 `amix` 和 `concat`。维护版在两份示例里都能读出 6 个。
+
+运行 `ffmpeg -hide_banner -filters`，选择「粘贴清单」，贴入输出并保留行首空格。页面只在当前标签页内比较名称，不上传内容。解析结果不能证明滤镜运行成功。完整清单的对照方法见[在同一台机器上对照](#在同一台机器上对照)。
 
 ## 转码前先检查
 

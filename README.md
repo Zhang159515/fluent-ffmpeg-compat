@@ -6,9 +6,15 @@
 
 Find missing FFmpeg filters and devices in Node.js. Test whether a listed video encoder can actually produce a packet at the size and frame rate you need.
 
-[Quick start](#run-the-check) · [Try a real encode](#test-a-video-encoder) · [Install in an app](#install-in-an-app) · [Generate a thumbnail](#generate-a-thumbnail) · [Compatibility tests](compat) · [API reference](API.md) · [中文说明](README.zh-CN.md) · [Report a problem](https://github.com/Zhang159515/fluent-ffmpeg-compat/issues/new)
+[**Compare filters in your browser**](https://zhang159515.github.io/fluent-ffmpeg-compat/) · [Quick start](#run-the-check) · [Try a real encode](#test-a-video-encoder) · [Install in an app](#install-in-an-app) · [Generate a thumbnail](#generate-a-thumbnail) · [Compatibility tests](compat) · [API reference](API.md) · [中文说明](README.zh-CN.md) · [Report a problem](https://github.com/Zhang159515/fluent-ffmpeg-compat/issues/new)
 
 This is an independent maintenance fork of [fluent-ffmpeg 2.1.3](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/tree/7a701f560f6cd0f152cdef22c8a03132c56afc7b). The original project [was discontinued](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/issues/1324). This fork focuses on capability discovery, process errors and deployment diagnostics for existing integrations.
+
+## Why is fluent-ffmpeg missing filters?
+
+[Try two six-line samples](https://zhang159515.github.io/fluent-ffmpeg-compat/) or save the [standalone HTML file](docs/index.html) to use offline. On the FFmpeg 9.0 sample, fluent-ffmpeg 2.1.3 reads 0 of 6 names because the flags occupy two columns. On the 7.1 sample, it reads 4 of 6 and misses `amix` and `concat`. The maintained parser reads all six on both samples.
+
+To compare your build, run `ffmpeg -hide_banner -filters` and paste the output into **Paste my list**. Preserve the leading spaces. The text stays in the tab. The comparison checks listing syntax only. For full counts on the tested builds, [reproduce the comparison](#reproduce-the-comparison).
 
 ## Run the check
 
